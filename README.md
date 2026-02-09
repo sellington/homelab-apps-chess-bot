@@ -1,2 +1,1 @@
-# homelab-apps-chess-bot
-
+# Chess Bot
