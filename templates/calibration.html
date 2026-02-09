@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chess Bot Calibration</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; background: #222; color: #eee; }
+        #container { position: relative; display: inline-block; }
+        #videoFeed { border: 2px solid #555; cursor: crosshair; }
+        .marker { 
+            position: absolute; width: 10px; height: 10px; 
+            background: red; border-radius: 50%; transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+        #controls { margin-top: 15px; }
+        button { padding: 10px 20px; font-size: 1.2em; cursor: pointer; background: #444; color: white; border: none; }
+        button:hover { background: #666; }
+        #status { margin-top: 10px; color: #aaa; }
+    </style>
+</head>
+<body>
+    <h1>Manual Calibration</h1>
+    <p>Click the 4 corners of the board in order: <strong>Top-Left, Top-Right, Bottom-Right, Bottom-Left</strong></p>
+    
+    <div id="container">
+        <img id="videoFeed" src="/video_feed" draggable="false" />
+    </div>
+
+    <div id="controls">
+        <button onclick="resetPoints()">Reset</button>
+        <button onclick="saveCalibration()">Save Calibration</button>
+    </div>
+    <div id="status">Points selected: 0/4</div>
+
+    <script>
+        let points = [];
+        const container = document.getElementById('container');
+        const img = document.getElementById('videoFeed');
+        const status = document.getElementById('status');
+
+        img.addEventListener('click', function(e) {
+            if (points.length >= 4) return;
+
+            const rect = img.getBoundingClientRect();
+            // Calculate coordinates relative to the image, scaling if necessary
+            // Note: The image element might be scaled by CSS, but we need natural image coordinates for CV
+            const scaleX = img.naturalWidth / rect.width;
+            const scaleY = img.naturalHeight / rect.height;
+
+            const x = Math.round((e.clientX - rect.left) * scaleX);
+            const y = Math.round((e.clientY - rect.top) * scaleY);
+
+            points.push([x, y]);
+            
+            // Draw marker on the visual interface (using screen coordinates relative to container)
+            const marker = document.createElement('div');
+            marker.className = 'marker';
+            marker.style.left = (e.clientX - rect.left) + 'px';
+            marker.style.top = (e.clientY - rect.top) + 'px';
+            container.appendChild(marker);
+
+            updateStatus();
+        });
+
+        function updateStatus() {
+            status.innerText = `Points selected: ${points.length}/4`;
+        }
+
+        function resetPoints() {
+            points = [];
+            document.querySelectorAll('.marker').forEach(e => e.remove());
+            updateStatus();
+        }
+
+        function saveCalibration() {
+            if (points.length !== 4) {
+                alert("Please select exactly 4 corners.");
+                return;
+            }
+
+            fetch('/api/calibrate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ points: points })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if(data.success) {
+                    alert("Calibration saved!");
+                } else {
+                    alert("Error saving: " + data.error);
+                }
+            })
+            .catch(err => alert("Network error: " + err));
+        }
+    </script>
+</body>
+</html>
